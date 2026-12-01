@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Mail, Send, CheckCircle, ArrowUpRight } from 'lucide-react';
 import { GithubIcon, LinkedinIcon } from './Icons';
 
+const WEB3FORMS_ACCESS_KEY = '6c1d8bb9-cdbf-4230-ac49-00b6fbecc73e';
+
 const DIRECT_CHANNELS = [
   {
     id: 'email',
@@ -33,15 +35,48 @@ const DIRECT_CHANNELS = [
 
 export default function ContactSection() {
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormSubmitted(true);
-    setTimeout(() => {
-      setFormSubmitted(false);
-      setFormData({ name: '', email: '', message: '' });
-    }, 4000);
+    setIsSubmitting(true);
+    setErrorMessage('');
+
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `New Portfolio Message from ${formData.name}`,
+          from_name: formData.name,
+          name: formData.name,
+          email: formData.email,
+          message: formData.message,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setFormSubmitted(true);
+        setFormData({ name: '', email: '', message: '' });
+        setTimeout(() => {
+          setFormSubmitted(false);
+        }, 5000);
+      } else {
+        setErrorMessage(result.message || 'Gagal mengirim pesan. Silakan coba lagi.');
+      }
+    } catch {
+      setErrorMessage('Terjadi kendala jaringan. Silakan coba lagi beberapa saat.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -143,6 +178,7 @@ export default function ContactSection() {
                     </label>
                     <input
                       id="contact-name"
+                      name="name"
                       type="text"
                       required
                       value={formData.name}
@@ -161,6 +197,7 @@ export default function ContactSection() {
                     </label>
                     <input
                       id="contact-email"
+                      name="email"
                       type="email"
                       required
                       value={formData.email}
@@ -179,6 +216,7 @@ export default function ContactSection() {
                     </label>
                     <textarea
                       id="contact-message"
+                      name="message"
                       rows={4}
                       required
                       value={formData.message}
@@ -189,12 +227,19 @@ export default function ContactSection() {
                   </div>
                 </div>
 
+                {errorMessage && (
+                  <p className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl px-3.5 py-2.5">
+                    {errorMessage}
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-[0_0_25px_rgba(139,92,246,0.4)] hover:shadow-[0_0_35px_rgba(168,85,247,0.7)] transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-[0_0_25px_rgba(139,92,246,0.4)] hover:shadow-[0_0_35px_rgba(168,85,247,0.7)] transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]"
                 >
                   <Send className="w-4 h-4 text-violet-200" />
-                  <span>Send Message</span>
+                  <span>{isSubmitting ? 'Sending...' : 'Send Message'}</span>
                 </button>
               </div>
             )}
